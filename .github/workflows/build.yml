@@ -1,0 +1,120 @@
+name: Build — All Platforms
+
+# Triggers: every push to main, and any release tag (v*)
+on:
+  push:
+    branches: [main]
+    tags:     ["v*"]
+  workflow_dispatch:   # also lets you trigger manually from the Actions tab
+
+jobs:
+  # ── macOS — produces "Roster Unfucker 9000.app" (zipped for download) ────────
+  build-mac:
+    name: macOS .app
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"   # 3.12 has the most reliable tkinter on macOS runners
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller openpyxl
+
+      - name: Build .app
+        run: pyinstaller build_mac.spec
+
+      - name: Zip the .app for upload
+        run: |
+          cd dist
+          zip -r "Roster Unfucker 9000-mac.zip" "Roster Unfucker 9000.app"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Roster-Unfucker-9000-mac
+          path: dist/Roster Unfucker 9000-mac.zip
+          if-no-files-found: error
+
+  # ── Windows — produces "Roster Unfucker 9000.exe" ────────────────────────────
+  build-windows:
+    name: Windows .exe
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller openpyxl
+
+      - name: Build .exe
+        run: pyinstaller build_windows.spec
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Roster-Unfucker-9000-windows
+          path: "dist/Roster Unfucker 9000.exe"
+          if-no-files-found: error
+
+  # ── Linux — produces a single binary ─────────────────────────────────────────
+  build-linux:
+    name: Linux binary
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install system tkinter
+        run: sudo apt-get install -y python3-tk
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller openpyxl
+
+      - name: Build binary
+        run: pyinstaller build_linux.spec
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Roster-Unfucker-9000-linux
+          path: "dist/Roster Unfucker 9000"
+          if-no-files-found: error
+
+  # ── On a release tag: attach all three builds to the GitHub Release ───────────
+  attach-to-release:
+    name: Attach to GitHub Release
+    needs: [build-mac, build-windows, build-linux]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Upload to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/Roster-Unfucker-9000-mac/Roster Unfucker 9000-mac.zip
+            release-assets/Roster-Unfucker-9000-windows/Roster Unfucker 9000.exe
+            release-assets/Roster-Unfucker-9000-linux/Roster Unfucker 9000
