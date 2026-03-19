@@ -19,13 +19,11 @@ from .theme import (
     APP_BG, CARD_BG, STRIPE, BORDER,
     HEADER_BG, HEADER_FG, HEADER_SUB,
     TEXT_MAIN, TEXT_MUTED,
-    BTN_PRIMARY, BTN_PRIMARY_FG,
-    BTN_SUCCESS, BTN_SUCCESS_FG,
-    BTN_WARN, BTN_WARN_FG,
     FIXED_BG, FIXED_FG,
     REJECTED_BG, REJECTED_FG,
     REVIEW_BG, REVIEW_FG,
     MISSING_BG, MISSING_FG,
+    S_PRIMARY, S_OK, S_WARN,
 )
 
 
@@ -172,16 +170,11 @@ class ReviewWindow(tk.Toplevel):
             font=("Segoe UI", 9),
         ).pack(side="left")
 
-        tk.Button(
+        ttk.Button(
             bottom,
             text="Generate New Roster  ▶",
+            style=S_PRIMARY,
             command=self._on_generate_clicked,
-            bg=BTN_PRIMARY, fg=BTN_PRIMARY_FG,
-            font=("Segoe UI", 11, "bold"),
-            relief="flat", bd=0, padx=22, pady=9,
-            cursor="hand2",
-            activebackground="#1D4ED8",
-            activeforeground=BTN_PRIMARY_FG,
         ).pack(side="right")
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -197,18 +190,16 @@ class ReviewWindow(tk.Toplevel):
         toolbar = tk.Frame(parent, bg=APP_BG, pady=6)
         toolbar.pack(fill="x", padx=8)
 
-        tk.Button(
+        ttk.Button(
             toolbar, text="✓  Accept All",
+            style=S_OK,
             command=lambda: self._set_all(True),
-            bg=FIXED_BG, fg=FIXED_FG,
-            font=("Segoe UI", 9, "bold"), relief="flat", padx=12, pady=4,
         ).pack(side="left", padx=(0, 6))
 
-        tk.Button(
+        ttk.Button(
             toolbar, text="✗  Reject All",
+            style=S_WARN,
             command=lambda: self._set_all(False),
-            bg=REJECTED_BG, fg=REJECTED_FG,
-            font=("Segoe UI", 9, "bold"), relief="flat", padx=12, pady=4,
         ).pack(side="left")
 
         tk.Label(

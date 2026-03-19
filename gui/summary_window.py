@@ -18,12 +18,11 @@ from .theme import (
     APP_BG, CARD_BG, STRIPE, BORDER,
     HEADER_BG, HEADER_FG, HEADER_SUB,
     TEXT_MAIN, TEXT_MUTED, TEXT_LINK,
-    BTN_PRIMARY, BTN_PRIMARY_FG,
-    BTN_NEUTRAL, BTN_NEUTRAL_FG,
     FIXED_BG, FIXED_FG,
     REJECTED_BG, REJECTED_FG,
     REVIEW_BG, REVIEW_FG,
     MISSING_BG, MISSING_FG,
+    S_PRIMARY, S_NEUTRAL,
 )
 
 
@@ -121,20 +120,16 @@ class SummaryWindow(tk.Toplevel):
             font=("Segoe UI", 9),
         ).pack(side="left", padx=(6, 0))
 
-        tk.Button(
+        ttk.Button(
             inner_path, text="Open Folder",
+            style=S_NEUTRAL,
             command=self._open_folder,
-            bg=BTN_NEUTRAL, fg=BTN_NEUTRAL_FG,
-            font=("Segoe UI", 9), relief="flat", padx=10, pady=3,
-            cursor="hand2",
         ).pack(side="right", padx=(4, 0))
 
-        tk.Button(
+        ttk.Button(
             inner_path, text="Open File",
+            style=S_PRIMARY,
             command=self._open_file,
-            bg=BTN_PRIMARY, fg=BTN_PRIMARY_FG,
-            font=("Segoe UI", 9, "bold"), relief="flat", padx=10, pady=3,
-            cursor="hand2",
         ).pack(side="right")
 
         # ── Stats badges ──────────────────────────────────────────────────────
@@ -225,11 +220,10 @@ class SummaryWindow(tk.Toplevel):
             ).pack(pady=30)
 
         # ── Close button ──────────────────────────────────────────────────────
-        tk.Button(
+        ttk.Button(
             self, text="Close",
+            style=S_NEUTRAL,
             command=self.destroy,
-            bg=BTN_NEUTRAL, fg=BTN_NEUTRAL_FG,
-            font=("Segoe UI", 10), relief="flat", padx=18, pady=6,
         ).pack(pady=(0, 12))
 
     # ─────────────────────────────────────────────────────────────────────────
