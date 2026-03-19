@@ -160,19 +160,36 @@ def check_type(row_idx: int, value, member_name: str = "") -> list:
 
 
 def check_date_joined(row_idx: int, value, member_name: str = "") -> list:
-    """Flag join dates that are in the future or implausibly old."""
+    """Flag join dates that are in the future, implausibly old, or contain extra text."""
     issues = []
 
     if value is None:
         return []  # Missing dates handled separately in analyzer
 
-    # openpyxl returns datetime objects for date cells
+    # openpyxl returns datetime objects for properly-formatted date cells.
+    # If it returns a string, the cell likely has extra text mixed in with the date.
+    if isinstance(value, str):
+        issues.append(Issue(
+            row_idx=row_idx,
+            col_name="Date Joined",
+            original_value=value,
+            issue_type=IssueType.NEEDS_REVIEW,
+            severity=Severity.ERROR,
+            description="Date Joined cell contains text, not a plain date",
+            detail=(
+                f'"{value}" — this cell has extra information beyond a date. '
+                "It should contain only the join date (e.g. 04/26/2025)."
+            ),
+            member_name=member_name,
+        ))
+        return issues
+
     if isinstance(value, datetime):
         d = value.date()
     elif isinstance(value, date):
         d = value
     else:
-        return []  # Not a date type we can check
+        return []  # Unrecognized type — skip
 
     if d > _TODAY:
         issues.append(Issue(

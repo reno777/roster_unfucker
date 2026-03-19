@@ -99,10 +99,16 @@ def apply_theme(root: tk.Misc) -> None:
               background=[("selected", CARD_BG), ("active", "#E2EAF4")],
               foreground=[("selected", TEXT_LINK)])
 
-    # ── Scrollbar ─────────────────────────────────────────────────────────────
-    style.configure("TScrollbar",
-                    background=BORDER, troughcolor=APP_BG,
-                    borderwidth=0, arrowsize=12)
+    # ── Scrollbar — thin, flat, modern ───────────────────────────────────────
+    # arrowsize=0 removes the up/down arrows for a cleaner look.
+    style.configure("Vertical.TScrollbar",
+                    background="#94A3B8",   # thumb color
+                    troughcolor="#E2E8F0",  # track color
+                    borderwidth=0,
+                    arrowsize=0,
+                    relief="flat")
+    style.map("Vertical.TScrollbar",
+              background=[("active", "#64748B"), ("pressed", "#475569")])
 
     # ── Progressbar ───────────────────────────────────────────────────────────
     style.configure("TProgressbar",

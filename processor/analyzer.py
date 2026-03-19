@@ -40,8 +40,9 @@ _POSITION_COLS = (
 # Statuses where a deceased member is recorded — skip contact-info warnings
 _DECEASED_STATUSES = {"pearly gates"}
 
-# Statuses where missing contact info is worth flagging
-_CONTACT_REQUIRED_STATUSES = {"active", "retired", "retired (medical)", "prospect"}
+# Statuses where missing contact info / join date is worth flagging.
+# Prospects are intentionally excluded — they haven't officially joined yet.
+_CONTACT_REQUIRED_STATUSES = {"active", "retired", "retired (medical)"}
 
 
 def _member_label(row: dict) -> str:

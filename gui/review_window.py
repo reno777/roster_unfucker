@@ -27,21 +27,14 @@ from .theme import (
 )
 
 
-# ── Scroll helper ─────────────────────────────────────────────────────────────
-
 def _make_scrollable(container: tk.Widget, bg: str = CARD_BG):
     """
     Build a Canvas + Scrollbar inside *container*.
-    Returns (canvas, inner_frame, finalize_fn).
+    Returns (canvas, inner_frame).
 
-    Call finalize_fn() AFTER populating inner_frame.  It recursively binds
-    MouseWheel / Button-4/5 events to every widget in the frame so scrolling
-    works regardless of which child widget the cursor is over.
-
-    Scroll behaviour is platform-aware:
-      macOS   — event.delta is ±1..10; use directly
-      Windows — event.delta is ±120; divide by 120
-      Linux   — Button-4 / Button-5 events
+    Scroll events are NOT bound here — the owning window handles them at the
+    Toplevel level so that hovering over any child widget (Label, Checkbutton,
+    etc.) still scrolls correctly.  See ReviewWindow._setup_scroll().
     """
     canvas = tk.Canvas(container, bg=bg, highlightthickness=0)
     sb     = ttk.Scrollbar(container, orient="vertical", command=canvas.yview)
@@ -52,44 +45,14 @@ def _make_scrollable(container: tk.Widget, bg: str = CARD_BG):
     inner  = tk.Frame(canvas, bg=bg)
     win_id = canvas.create_window((0, 0), window=inner, anchor="nw")
 
-    # Resize scroll region when content changes
-    inner.bind(
-        "<Configure>",
-        lambda e: canvas.configure(scrollregion=canvas.bbox("all")),
-    )
-    # Keep inner frame width in sync with canvas width
-    canvas.bind(
-        "<Configure>",
-        lambda e: canvas.itemconfig(win_id, width=e.width),
-    )
+    # Keep scroll region and inner width in sync with content / canvas size
+    inner.bind("<Configure>",
+               lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+    canvas.bind("<Configure>",
+                lambda e: canvas.itemconfig(win_id, width=e.width))
 
-    # ── Scroll event handlers ─────────────────────────────────────────────────
-    def _on_scroll(e):
-        if sys.platform == "darwin":
-            canvas.yview_scroll(int(-1 * e.delta), "units")
-        else:
-            canvas.yview_scroll(-1 * (e.delta // 120), "units")
+    return canvas, inner
 
-    def _on_down(e): canvas.yview_scroll(1, "units")
-    def _on_up(e):   canvas.yview_scroll(-1, "units")
-
-    def _bind_tree(widget: tk.Widget):
-        """Recursively attach scroll handlers to widget and all its children."""
-        widget.bind("<MouseWheel>", _on_scroll, add="+")
-        widget.bind("<Button-4>",   _on_up,     add="+")
-        widget.bind("<Button-5>",   _on_down,   add="+")
-        for child in widget.winfo_children():
-            _bind_tree(child)
-
-    def finalize():
-        """Bind scroll to canvas + every widget inside inner_frame."""
-        _bind_tree(canvas)
-        _bind_tree(inner)
-
-    return canvas, inner, finalize
-
-
-# ── Review window ─────────────────────────────────────────────────────────────
 
 class ReviewWindow(tk.Toplevel):
     def __init__(self, parent, issues: list[Issue], on_generate):
@@ -117,7 +80,48 @@ class ReviewWindow(tk.Toplevel):
         # BooleanVar per fix so checkboxes can be toggled
         self._fix_vars: dict[int, tk.BooleanVar] = {}
 
+        # Canvases for each tab — populated during _build_ui, used for scrolling
+        self._tab_canvases: list[tk.Canvas | None] = [None, None, None]
+        self._active_canvas: tk.Canvas | None = None
+
         self._build_ui()
+
+    # ── Scroll setup ──────────────────────────────────────────────────────────
+
+    def _setup_scroll(self, nb: ttk.Notebook) -> None:
+        """
+        Bind mouse-wheel events at the Toplevel level.
+
+        Why here instead of per-widget?
+          In Tk, events propagate from the widget under the cursor up through
+          its parent chain to the Toplevel.  Binding at the Toplevel catches
+          every scroll event on this window regardless of which child widget
+          the mouse is over — no recursive per-widget binding needed.
+
+        The active canvas is tracked via the Notebook tab-change event so we
+        always scroll the visible list, not a hidden one.
+        """
+        def _on_tab_change(_e=None):
+            idx = nb.index(nb.select()) if nb.tabs() else 0
+            self._active_canvas = self._tab_canvases[idx]
+
+        nb.bind("<<NotebookTabChanged>>", _on_tab_change)
+        _on_tab_change()   # initialise to tab 0
+
+        def _scroll(e):
+            c = self._active_canvas
+            if not c:
+                return
+            if sys.platform == "darwin":
+                c.yview_scroll(int(-1 * e.delta), "units")
+            else:
+                c.yview_scroll(-1 * (e.delta // 120), "units")
+
+        self.bind("<MouseWheel>", _scroll)
+        self.bind("<Button-4>",
+                  lambda e: self._active_canvas and self._active_canvas.yview_scroll(-1, "units"))
+        self.bind("<Button-5>",
+                  lambda e: self._active_canvas and self._active_canvas.yview_scroll(1, "units"))
 
     # ─────────────────────────────────────────────────────────────────────────
     def _build_ui(self):
@@ -154,9 +158,12 @@ class ReviewWindow(tk.Toplevel):
         nb.add(t2, text=f"  Issues to Review ({len(self._review)})  ")
         nb.add(t3, text=f"  Missing Data ({len(self._missing)})  ")
 
-        self._build_fixes_tab(t1)
-        self._build_issues_tab(t2, self._review,  REVIEW_BG,  "orange")
-        self._build_issues_tab(t3, self._missing, MISSING_BG, "red")
+        self._tab_canvases[0] = self._build_fixes_tab(t1)
+        self._tab_canvases[1] = self._build_issues_tab(t2, self._review,  "orange")
+        self._tab_canvases[2] = self._build_issues_tab(t3, self._missing, "red")
+
+        # Wire up scroll AFTER canvases are created
+        self._setup_scroll(nb)
 
         # ── Bottom action bar ─────────────────────────────────────────────────
         bottom = tk.Frame(self, bg=APP_BG, pady=10)
@@ -178,50 +185,45 @@ class ReviewWindow(tk.Toplevel):
         ).pack(side="right")
 
     # ─────────────────────────────────────────────────────────────────────────
-    def _build_fixes_tab(self, parent: tk.Frame):
+    def _build_fixes_tab(self, parent: tk.Frame) -> tk.Canvas | None:
+        """Build the Suggested Fixes tab.  Returns the canvas (for scroll routing)."""
         if not self._auto_fixes:
             tk.Label(
                 parent, text="No automatic fixes were found.",
                 bg=APP_BG, fg=TEXT_MUTED, font=("Segoe UI", 11),
             ).pack(pady=40)
-            return
+            return None
 
         # ── Accept All / Reject All toolbar ──────────────────────────────────
         toolbar = tk.Frame(parent, bg=APP_BG, pady=6)
         toolbar.pack(fill="x", padx=8)
 
-        ttk.Button(
-            toolbar, text="✓  Accept All",
-            style=S_OK,
-            command=lambda: self._set_all(True),
-        ).pack(side="left", padx=(0, 6))
+        ttk.Button(toolbar, text="✓  Accept All",
+                   style=S_OK, command=lambda: self._set_all(True)
+                   ).pack(side="left", padx=(0, 6))
 
-        ttk.Button(
-            toolbar, text="✗  Reject All",
-            style=S_WARN,
-            command=lambda: self._set_all(False),
-        ).pack(side="left")
+        ttk.Button(toolbar, text="✗  Reject All",
+                   style=S_WARN, command=lambda: self._set_all(False)
+                   ).pack(side="left")
 
         tk.Label(
             toolbar,
-            text="Check = accept   ·   Uncheck = reject (highlighted in output file)",
+            text="Check = accept fix   ·   Uncheck = reject (highlighted in output file)",
             bg=APP_BG, fg=TEXT_MUTED, font=("Segoe UI", 8),
         ).pack(side="left", padx=14)
 
         # ── Scrollable list ───────────────────────────────────────────────────
         wrap = tk.Frame(parent, bg=APP_BG)
         wrap.pack(fill="both", expand=True, padx=8, pady=(0, 4))
-
-        canvas, inner, finalize = _make_scrollable(wrap, bg=CARD_BG)
+        canvas, inner = _make_scrollable(wrap)
 
         # Column header row
-        hdr = tk.Frame(inner, bg=BORDER)
+        hdr = tk.Frame(inner, bg="#D1DCE8")
         hdr.pack(fill="x")
         for text, w in [("", 3), ("Member", 24), ("Column", 18), ("Issue", 30), ("Change", 0)]:
-            tk.Label(
-                hdr, text=text, bg="#D1DCE8", fg=TEXT_MAIN,
-                font=("Segoe UI", 9, "bold"), width=w, anchor="w",
-            ).pack(side="left", padx=6, pady=4)
+            tk.Label(hdr, text=text, bg="#D1DCE8", fg=TEXT_MAIN,
+                     font=("Segoe UI", 9, "bold"), width=w, anchor="w",
+                     ).pack(side="left", padx=6, pady=4)
 
         # One row per fix
         for idx, iss in enumerate(self._auto_fixes):
@@ -235,10 +237,9 @@ class ReviewWindow(tk.Toplevel):
             def _toggle(i=iss, v=var):
                 i.accepted = v.get()
 
-            tk.Checkbutton(
-                row_f, variable=var, command=_toggle,
-                bg=row_bg, activebackground=row_bg,
-            ).pack(side="left", padx=(8, 0))
+            tk.Checkbutton(row_f, variable=var, command=_toggle,
+                           bg=row_bg, activebackground=row_bg,
+                           ).pack(side="left", padx=(8, 0))
 
             for text, w, wrap_w in [
                 (iss.member_name,  24, 180),
@@ -246,24 +247,23 @@ class ReviewWindow(tk.Toplevel):
                 (iss.description,  30, 220),
                 (iss.detail,        0, 280),
             ]:
-                tk.Label(
-                    row_f, text=text, bg=row_bg, fg=TEXT_MAIN,
-                    font=("Segoe UI", 9), width=w, anchor="w",
-                    wraplength=wrap_w, justify="left",
-                ).pack(side="left", padx=5, pady=4)
+                tk.Label(row_f, text=text, bg=row_bg, fg=TEXT_MAIN,
+                         font=("Segoe UI", 9), width=w, anchor="w",
+                         wraplength=wrap_w, justify="left",
+                         ).pack(side="left", padx=5, pady=4)
 
-        # Bind mouse wheel to every widget AFTER all rows are built
-        finalize()
+        return canvas
 
     # ─────────────────────────────────────────────────────────────────────────
     def _build_issues_tab(self, parent: tk.Frame, issues: list[Issue],
-                           row_colour: str, kind: str):
+                           kind: str) -> tk.Canvas | None:
+        """Build a read-only issues tab.  Returns the canvas."""
         if not issues:
             tk.Label(
                 parent, text=f"No {kind} issues found.",
                 bg=APP_BG, fg=TEXT_MUTED, font=("Segoe UI", 11),
             ).pack(pady=40)
-            return
+            return None
 
         tk.Label(
             parent,
@@ -275,17 +275,14 @@ class ReviewWindow(tk.Toplevel):
 
         wrap = tk.Frame(parent, bg=APP_BG)
         wrap.pack(fill="both", expand=True, padx=8, pady=4)
+        canvas, inner = _make_scrollable(wrap)
 
-        canvas, inner, finalize = _make_scrollable(wrap, bg=CARD_BG)
-
-        # Column header row
         hdr = tk.Frame(inner, bg="#D1DCE8")
         hdr.pack(fill="x")
         for text, w in [("Member", 24), ("Column", 18), ("Issue", 32), ("Details", 0)]:
-            tk.Label(
-                hdr, text=text, bg="#D1DCE8", fg=TEXT_MAIN,
-                font=("Segoe UI", 9, "bold"), width=w, anchor="w",
-            ).pack(side="left", padx=6, pady=4)
+            tk.Label(hdr, text=text, bg="#D1DCE8", fg=TEXT_MAIN,
+                     font=("Segoe UI", 9, "bold"), width=w, anchor="w",
+                     ).pack(side="left", padx=6, pady=4)
 
         for idx, iss in enumerate(issues):
             row_bg = STRIPE if idx % 2 else CARD_BG
@@ -298,13 +295,12 @@ class ReviewWindow(tk.Toplevel):
                 (iss.description,  32, 240),
                 (iss.detail,        0, 340),
             ]:
-                tk.Label(
-                    row_f, text=text, bg=row_bg, fg=TEXT_MAIN,
-                    font=("Segoe UI", 9), width=w, anchor="w",
-                    wraplength=wrap_w, justify="left",
-                ).pack(side="left", padx=5, pady=4)
+                tk.Label(row_f, text=text, bg=row_bg, fg=TEXT_MAIN,
+                         font=("Segoe UI", 9), width=w, anchor="w",
+                         wraplength=wrap_w, justify="left",
+                         ).pack(side="left", padx=5, pady=4)
 
-        finalize()
+        return canvas
 
     # ─────────────────────────────────────────────────────────────────────────
     def _set_all(self, value: bool):
