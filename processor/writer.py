@@ -13,12 +13,12 @@ from openpyxl.utils import get_column_letter
 
 from .issue import Issue, IssueType, Severity
 
-# ── Colour palette ────────────────────────────────────────────────────────────
-FILL_FIXED    = PatternFill("solid", fgColor="C6EFCE")  # light green  — auto-fixed
-FILL_REJECTED = PatternFill("solid", fgColor="FFEB9C")  # light yellow — rejected fix
-FILL_REVIEW   = PatternFill("solid", fgColor="FFCC99")  # light orange — needs review
-FILL_MISSING  = PatternFill("solid", fgColor="FFC7CE")  # light red    — missing data
-FILL_HEADER   = PatternFill("solid", fgColor="1F497D")  # dark blue    — header row
+# ── Cell fill colours (match gui/theme.py palette, 8-char ARGB for openpyxl) ─
+FILL_FIXED    = PatternFill("solid", fgColor="BBFAD3")  # soft green   — auto-fixed
+FILL_REJECTED = PatternFill("solid", fgColor="FEF9C3")  # soft yellow  — rejected fix
+FILL_REVIEW   = PatternFill("solid", fgColor="FFEDD5")  # soft orange  — needs review
+FILL_MISSING  = PatternFill("solid", fgColor="FEE2E2")  # soft red     — missing data
+FILL_HEADER   = PatternFill("solid", fgColor="1B2E4B")  # deep navy    — header row
 
 FONT_HEADER   = Font(color="FFFFFF", bold=True)
 

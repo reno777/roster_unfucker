@@ -1,6 +1,11 @@
 """
 Main application window.
-Simple file picker → Analyze → Review → Generate.
+
+User flow:
+  1. Pick an .xlsx file with Browse
+  2. Click "Analyze Roster" — runs in a background thread
+  3. ReviewWindow opens for accept/reject decisions
+  4. SummaryWindow shows results after file generation
 """
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
@@ -11,121 +16,148 @@ from processor.analyzer import analyze
 from processor.writer   import write_output
 from .review_window     import ReviewWindow
 from .summary_window    import SummaryWindow
-
-
-CLR_HDR   = "#1F497D"
-CLR_WHITE = "#FFFFFF"
-CLR_BG    = "#F4F6FA"
+from .theme             import (
+    apply_theme,
+    APP_BG, CARD_BG, HEADER_BG, HEADER_FG, HEADER_SUB,
+    TEXT_MAIN, TEXT_MUTED, TEXT_LINK,
+    BTN_PRIMARY, BTN_PRIMARY_FG, BTN_NEUTRAL, BTN_NEUTRAL_FG,
+    BORDER,
+)
 
 
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Roster Unfucker 9000")
-        self.geometry("600x380")
+        self.geometry("640x400")
         self.resizable(False, False)
-        self.configure(bg=CLR_BG)
+        self.configure(bg=APP_BG)
 
-        self._filepath  = tk.StringVar()
-        self._status    = tk.StringVar(value="Select a roster file to get started.")
-        self._headers   = None
-        self._rows      = None
-        self._issues    = None
+        apply_theme(self)
+
+        # State
+        self._filepath = tk.StringVar()
+        self._status   = tk.StringVar(value="Select a roster file to get started.")
+        self._headers  = None
+        self._rows     = None
+        self._issues   = None
 
         self._build_ui()
 
     # ─────────────────────────────────────────────────────────────────────────
     def _build_ui(self):
         # ── Header banner ─────────────────────────────────────────────────────
-        banner = tk.Frame(self, bg=CLR_HDR, pady=18)
+        banner = tk.Frame(self, bg=HEADER_BG, pady=20)
         banner.pack(fill="x")
 
         tk.Label(
             banner,
             text="Roster Unfucker 9000",
-            bg=CLR_HDR, fg=CLR_WHITE,
-            font=("Segoe UI", 22, "bold"),
+            bg=HEADER_BG, fg=HEADER_FG,
+            font=("Segoe UI", 20, "bold"),
         ).pack()
 
         tk.Label(
             banner,
-            text="Review · Standardize · Correct",
-            bg=CLR_HDR, fg="#AABBDD",
-            font=("Segoe UI", 10),
-        ).pack()
+            text="Review  ·  Standardize  ·  Correct",
+            bg=HEADER_BG, fg=HEADER_SUB,
+            font=("Segoe UI", 9),
+        ).pack(pady=(2, 0))
 
-        # ── File picker ───────────────────────────────────────────────────────
-        pick_frame = tk.Frame(self, bg=CLR_BG, pady=28)
-        pick_frame.pack(fill="x", padx=40)
+        # ── Main content card ─────────────────────────────────────────────────
+        card = tk.Frame(self, bg=CARD_BG, bd=0, relief="flat",
+                        highlightthickness=1, highlightbackground=BORDER)
+        card.pack(fill="both", expand=True, padx=28, pady=20)
+
+        # ── Step 1: file picker ───────────────────────────────────────────────
+        step1 = tk.Frame(card, bg=CARD_BG)
+        step1.pack(fill="x", padx=24, pady=(22, 0))
 
         tk.Label(
-            pick_frame,
+            step1,
             text="Step 1 — Select your roster spreadsheet (.xlsx)",
-            bg=CLR_BG, fg="#333333",
-            font=("Segoe UI", 11, "bold"),
+            bg=CARD_BG, fg=TEXT_MAIN,
+            font=("Segoe UI", 10, "bold"),
         ).pack(anchor="w")
 
-        file_row = tk.Frame(pick_frame, bg=CLR_BG, pady=6)
-        file_row.pack(fill="x")
+        file_row = tk.Frame(step1, bg=CARD_BG)
+        file_row.pack(fill="x", pady=(8, 0))
 
         self._file_entry = tk.Entry(
             file_row,
             textvariable=self._filepath,
             font=("Segoe UI", 10),
-            width=48,
+            fg=TEXT_LINK,
             state="readonly",
             relief="solid",
             bd=1,
+            highlightthickness=0,
         )
-        self._file_entry.pack(side="left", ipady=5)
+        self._file_entry.pack(side="left", fill="x", expand=True, ipady=5)
 
         tk.Button(
             file_row,
             text="Browse…",
             command=self._browse,
-            bg="#444444", fg=CLR_WHITE,
-            font=("Segoe UI", 10), relief="flat",
-            padx=12, pady=6, cursor="hand2",
+            bg=BTN_NEUTRAL, fg=BTN_NEUTRAL_FG,
+            font=("Segoe UI", 9, "bold"),
+            relief="flat", bd=0,
+            padx=14, pady=6,
+            cursor="hand2",
+            activebackground="#4A5568",
+            activeforeground=BTN_NEUTRAL_FG,
         ).pack(side="left", padx=(8, 0))
 
-        # ── Analyze button ────────────────────────────────────────────────────
+        # ── Divider ───────────────────────────────────────────────────────────
+        tk.Frame(card, bg=BORDER, height=1).pack(fill="x", padx=24, pady=18)
+
+        # ── Step 2: analyze ───────────────────────────────────────────────────
+        step2 = tk.Frame(card, bg=CARD_BG)
+        step2.pack(fill="x", padx=24)
+
         tk.Label(
-            self,
-            text="Step 2 — Analyze the roster for issues",
-            bg=CLR_BG, fg="#333333",
-            font=("Segoe UI", 11, "bold"),
-        ).pack(anchor="w", padx=40)
+            step2,
+            text="Step 2 — Analyze for issues and generate a corrected file",
+            bg=CARD_BG, fg=TEXT_MAIN,
+            font=("Segoe UI", 10, "bold"),
+        ).pack(anchor="w")
 
         self._analyze_btn = tk.Button(
-            self,
-            text="Analyze Roster",
+            step2,
+            text="  Analyze Roster  ▶",
             command=self._start_analysis,
-            bg=CLR_HDR, fg=CLR_WHITE,
-            font=("Segoe UI", 12, "bold"),
-            relief="flat", padx=24, pady=10,
-            cursor="hand2", state="disabled",
+            bg=BTN_PRIMARY, fg=BTN_PRIMARY_FG,
+            font=("Segoe UI", 11, "bold"),
+            relief="flat", bd=0,
+            padx=20, pady=9,
+            cursor="hand2",
+            state="disabled",
+            activebackground="#1D4ED8",
+            activeforeground=BTN_PRIMARY_FG,
         )
-        self._analyze_btn.pack(pady=12)
+        self._analyze_btn.pack(anchor="w", pady=(12, 0))
 
-        # ── Progress bar (hidden until needed) ───────────────────────────────
-        self._progress = ttk.Progressbar(self, mode="indeterminate", length=300)
+        # ── Progress bar (hidden until analysis starts) ───────────────────────
+        self._progress = ttk.Progressbar(card, mode="indeterminate", length=400)
 
         # ── Status label ──────────────────────────────────────────────────────
-        tk.Label(
-            self,
+        self._status_lbl = tk.Label(
+            card,
             textvariable=self._status,
-            bg=CLR_BG, fg="#555555",
+            bg=CARD_BG, fg=TEXT_MUTED,
             font=("Segoe UI", 9),
-            wraplength=520,
-        ).pack(pady=(4, 0))
+            wraplength=560,
+            justify="left",
+        )
+        self._status_lbl.pack(anchor="w", padx=24, pady=(10, 0))
 
         # ── Footer ────────────────────────────────────────────────────────────
         tk.Label(
             self,
-            text="The original file will never be modified.",
-            bg=CLR_BG, fg="#999999",
+            text="Your original file is never modified.",
+            bg=APP_BG, fg=TEXT_MUTED,
             font=("Segoe UI", 8, "italic"),
-        ).pack(side="bottom", pady=8)
+        ).pack(side="bottom", pady=6)
 
     # ─────────────────────────────────────────────────────────────────────────
     def _browse(self):
@@ -147,7 +179,7 @@ class App(tk.Tk):
 
         self._analyze_btn.configure(state="disabled")
         self._status.set("Analyzing roster — please wait…")
-        self._progress.pack(pady=4)
+        self._progress.pack(anchor="w", padx=24, pady=(8, 0))
         self._progress.start(10)
 
         def _run():
@@ -169,17 +201,17 @@ class App(tk.Tk):
         self._rows    = rows
         self._issues  = issues
 
-        n_fix   = sum(1 for i in issues if i.issue_type.value == "auto_fix")
-        n_rev   = sum(1 for i in issues if i.issue_type.value == "needs_review")
-        n_miss  = sum(1 for i in issues if i.issue_type.value == "missing_data")
-        total   = len(issues)
+        n_fix  = sum(1 for i in issues if i.issue_type.value == "auto_fix")
+        n_rev  = sum(1 for i in issues if i.issue_type.value == "needs_review")
+        n_miss = sum(1 for i in issues if i.issue_type.value == "missing_data")
+        total  = len(issues)
 
         if total == 0:
             self._status.set("No issues found — this roster looks clean!")
         else:
             self._status.set(
-                f"Found {total} item{'s' if total!=1 else ''}: "
-                f"{n_fix} suggested fix{'es' if n_fix!=1 else ''}, "
+                f"Found {total} item{'s' if total != 1 else ''}: "
+                f"{n_fix} suggested fix{'es' if n_fix != 1 else ''}, "
                 f"{n_rev} to review, "
                 f"{n_miss} missing. "
                 "Opening review window…"
@@ -204,12 +236,12 @@ class App(tk.Tk):
     # ─────────────────────────────────────────────────────────────────────────
     def _generate(self):
         self._status.set("Generating new roster file…")
-        self._progress.pack(pady=4)
+        self._progress.pack(anchor="w", padx=24, pady=(8, 0))
         self._progress.start(10)
 
         path    = self._filepath.get()
         headers = self._headers
-        rows    = list(self._rows)  # copy so we can mutate
+        rows    = list(self._rows)   # copy so writer can mutate
         issues  = self._issues
 
         def _run():
@@ -231,7 +263,4 @@ class App(tk.Tk):
         self._progress.stop()
         self._progress.pack_forget()
         self._status.set("Error generating file.")
-        messagebox.showerror(
-            "Generation Error",
-            f"Could not write the output file:\n\n{msg}",
-        )
+        messagebox.showerror("Generation Error", f"Could not write the output file:\n\n{msg}")
