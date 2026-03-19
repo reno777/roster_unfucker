@@ -119,15 +119,13 @@ def check_name_swap(row_idx: int, first_name, last_name, member_name: str = "") 
     if _SUFFIX_RE.search(first) and not _SUFFIX_RE.search(last):
         issues.append(Issue(
             row_idx=row_idx,
-            col_name="First Name / Last Name",
+            col_name="First Name",
             original_value=f'First="{first}", Last="{last}"',
-            issue_type=IssueType.NEEDS_REVIEW,
+            issue_type=IssueType.AUTO_FIX,
             severity=Severity.WARNING,
-            description="First Name contains a suffix (Jr/Sr) — first and last name may be swapped",
-            detail=(
-                f'First Name is "{first}" and Last Name is "{last}". '
-                "Suffixes like Jr and Sr typically belong with the last name."
-            ),
+            description='First Name contains a suffix (Jr/Sr) — names appear to be swapped',
+            detail=f'Swap: First "{first}" ↔ Last "{last}"',
+            suggestion={"First Name": last, "Last Name": first},
             member_name=member_name,
         ))
         return issues
@@ -136,15 +134,13 @@ def check_name_swap(row_idx: int, first_name, last_name, member_name: str = "") 
     if last.lower() in _COMMON_FIRST_NAMES and first.lower() not in _COMMON_FIRST_NAMES:
         issues.append(Issue(
             row_idx=row_idx,
-            col_name="First Name / Last Name",
+            col_name="First Name",
             original_value=f'First="{first}", Last="{last}"',
-            issue_type=IssueType.NEEDS_REVIEW,
+            issue_type=IssueType.AUTO_FIX,
             severity=Severity.WARNING,
-            description="First and Last name may be entered in the wrong columns",
-            detail=(
-                f'Last Name is "{last}" which is typically a first name, '
-                f'and First Name is "{first}". Please verify which is which.'
-            ),
+            description="First and Last name appear to be in the wrong columns",
+            detail=f'Swap: First "{first}" ↔ Last "{last}"',
+            suggestion={"First Name": last, "Last Name": first},
             member_name=member_name,
         ))
 

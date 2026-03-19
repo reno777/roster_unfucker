@@ -77,7 +77,12 @@ def write_output(
     for iss in issues:
         if iss.issue_type == IssueType.AUTO_FIX and iss.accepted is True:
             if 0 <= iss.row_idx < len(rows):
-                rows[iss.row_idx][iss.col_name] = iss.suggestion
+                if isinstance(iss.suggestion, dict):
+                    # Multi-cell fix (e.g. name swap touches First Name + Last Name)
+                    for col, val in iss.suggestion.items():
+                        rows[iss.row_idx][col] = val
+                else:
+                    rows[iss.row_idx][iss.col_name] = iss.suggestion
 
     # ── Write all data cells ──────────────────────────────────────────────────
     for r_idx, row in enumerate(rows):

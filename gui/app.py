@@ -21,7 +21,7 @@ CLR_BG    = "#F4F6FA"
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Roster Tool")
+        self.title("Roster Unfucker 9000")
         self.geometry("600x380")
         self.resizable(False, False)
         self.configure(bg=CLR_BG)
@@ -42,7 +42,7 @@ class App(tk.Tk):
 
         tk.Label(
             banner,
-            text="Roster Tool",
+            text="Roster Unfucker 9000",
             bg=CLR_HDR, fg=CLR_WHITE,
             font=("Segoe UI", 22, "bold"),
         ).pack()

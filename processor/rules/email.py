@@ -46,6 +46,22 @@ def check_email(row_idx: int, value, member_name: str = "") -> list:
 
     local, _, domain = raw.partition("@")
 
+    # ── Comma instead of period in domain (e.g. gmail,com) ───────────────────
+    if "," in domain and "." not in domain:
+        fixed = f"{local}@{domain.replace(',', '.')}".lower()
+        issues.append(Issue(
+            row_idx=row_idx,
+            col_name="Member Email",
+            original_value=value,
+            issue_type=IssueType.AUTO_FIX,
+            severity=Severity.WARNING,
+            description="Email domain has a comma where a period should be",
+            detail=f'"{raw}"  →  "{fixed}"',
+            suggestion=fixed,
+            member_name=member_name,
+        ))
+        return issues
+
     # ── Missing domain / TLD ──────────────────────────────────────────────────
     if "." not in domain or domain.startswith(".") or domain.endswith("."):
         issues.append(Issue(

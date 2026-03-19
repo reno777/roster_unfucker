@@ -8,6 +8,39 @@ import sys
 import tkinter as tk
 from tkinter import ttk
 
+
+def _make_scrollable(container):
+    canvas = tk.Canvas(container, bg="#FFFFFF", highlightthickness=0)
+    sb = ttk.Scrollbar(container, orient="vertical", command=canvas.yview)
+    canvas.configure(yscrollcommand=sb.set)
+    sb.pack(side="right", fill="y")
+    canvas.pack(side="left", fill="both", expand=True)
+
+    inner = tk.Frame(canvas, bg="#FFFFFF")
+    win_id = canvas.create_window((0, 0), window=inner, anchor="nw")
+
+    inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+    canvas.bind("<Configure>", lambda e: canvas.itemconfig(win_id, width=e.width))
+
+    def _scroll(e):
+        if sys.platform == "darwin":
+            canvas.yview_scroll(-1 * e.delta, "units")
+        else:
+            canvas.yview_scroll(-1 * (e.delta // 120), "units")
+
+    canvas.bind("<Enter>", lambda e: (
+        canvas.bind_all("<MouseWheel>", _scroll),
+        canvas.bind_all("<Button-4>", lambda e: canvas.yview_scroll(-1, "units")),
+        canvas.bind_all("<Button-5>", lambda e: canvas.yview_scroll(1, "units")),
+    ))
+    canvas.bind("<Leave>", lambda e: (
+        canvas.unbind_all("<MouseWheel>"),
+        canvas.unbind_all("<Button-4>"),
+        canvas.unbind_all("<Button-5>"),
+    ))
+
+    return canvas, inner
+
 from processor.issue import Issue, IssueType
 
 
@@ -115,26 +148,7 @@ class SummaryWindow(tk.Toplevel):
 
             container = tk.Frame(self, bg=CLR_WHITE)
             container.pack(fill="both", expand=True, padx=12, pady=(0, 8))
-
-            canvas = tk.Canvas(container, bg=CLR_WHITE, highlightthickness=0)
-            sb = ttk.Scrollbar(container, orient="vertical", command=canvas.yview)
-            canvas.configure(yscrollcommand=sb.set)
-            sb.pack(side="right", fill="y")
-            canvas.pack(side="left", fill="both", expand=True)
-
-            inner = tk.Frame(canvas, bg=CLR_WHITE)
-            win_id = canvas.create_window((0, 0), window=inner, anchor="nw")
-
-            def on_cfg(e):
-                canvas.configure(scrollregion=canvas.bbox("all"))
-
-            def on_ccfg(e):
-                canvas.itemconfig(win_id, width=e.width)
-
-            inner.bind("<Configure>", on_cfg)
-            canvas.bind("<Configure>", on_ccfg)
-            canvas.bind_all("<MouseWheel>",
-                            lambda e: canvas.yview_scroll(-1 * (e.delta // 120), "units"))
+            canvas, inner = _make_scrollable(container)
 
             hdr2 = tk.Frame(inner, bg="#E8E8E8")
             hdr2.pack(fill="x")

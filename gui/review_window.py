@@ -12,38 +12,77 @@ Layout:
   │              [Generate New Roster]                   │
   └─────────────────────────────────────────────────────┘
 """
+import sys
 import tkinter as tk
-from tkinter import ttk, font as tkfont
+from tkinter import ttk
 
 from processor.issue import Issue, IssueType, Severity
 
 
 # ── Colours (match writer.py) ─────────────────────────────────────────────────
-CLR_FIX     = "#C6EFCE"   # green
-CLR_REVIEW  = "#FFCC99"   # orange
-CLR_MISSING = "#FFC7CE"   # red/pink
-CLR_HDR     = "#1F497D"   # dark blue
+CLR_FIX     = "#C6EFCE"
+CLR_REVIEW  = "#FFCC99"
+CLR_MISSING = "#FFC7CE"
+CLR_HDR     = "#1F497D"
 CLR_WHITE   = "#FFFFFF"
 CLR_STRIPE  = "#F5F5F5"
+
+
+def _make_scrollable(container):
+    """
+    Return (canvas, inner_frame).
+    Scrolls on MouseWheel when the mouse is inside the canvas area.
+    Handles macOS (delta=1/-1), Windows (delta=120/-120), and Linux (Button-4/5).
+    """
+    canvas = tk.Canvas(container, bg=CLR_WHITE, highlightthickness=0)
+    sb = ttk.Scrollbar(container, orient="vertical", command=canvas.yview)
+    canvas.configure(yscrollcommand=sb.set)
+    sb.pack(side="right", fill="y")
+    canvas.pack(side="left", fill="both", expand=True)
+
+    inner = tk.Frame(canvas, bg=CLR_WHITE)
+    win_id = canvas.create_window((0, 0), window=inner, anchor="nw")
+
+    inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+    canvas.bind("<Configure>", lambda e: canvas.itemconfig(win_id, width=e.width))
+
+    def _scroll(e):
+        if sys.platform == "darwin":
+            canvas.yview_scroll(-1 * e.delta, "units")
+        else:
+            canvas.yview_scroll(-1 * (e.delta // 120), "units")
+
+    canvas.bind("<Enter>", lambda e: (
+        canvas.bind_all("<MouseWheel>", _scroll),
+        canvas.bind_all("<Button-4>", lambda e: canvas.yview_scroll(-1, "units")),
+        canvas.bind_all("<Button-5>", lambda e: canvas.yview_scroll(1, "units")),
+    ))
+    canvas.bind("<Leave>", lambda e: (
+        canvas.unbind_all("<MouseWheel>"),
+        canvas.unbind_all("<Button-4>"),
+        canvas.unbind_all("<Button-5>"),
+    ))
+
+    return canvas, inner
 
 
 class ReviewWindow(tk.Toplevel):
     def __init__(self, parent, issues: list[Issue], on_generate):
         super().__init__(parent)
-        self.title("Roster Review — Confirm Changes")
+        self.title("Roster Unfucker 9000 — Review Changes")
         self.geometry("900x650")
         self.resizable(True, True)
         self.configure(bg=CLR_WHITE)
         self.grab_set()  # modal
 
-        self._issues     = issues
+        self._issues      = issues
         self._on_generate = on_generate
 
         auto_fixes = [i for i in issues if i.issue_type == IssueType.AUTO_FIX]
         review     = [i for i in issues if i.issue_type == IssueType.NEEDS_REVIEW]
         missing    = [i for i in issues if i.issue_type == IssueType.MISSING_DATA]
 
-        # Initialise all fix decisions to True (accepted) by default
+        # Default all fixes to accepted
         for iss in auto_fixes:
             iss.accepted = True
 
@@ -151,25 +190,7 @@ class ReviewWindow(tk.Toplevel):
         # Scrollable list
         container = tk.Frame(parent, bg=CLR_WHITE)
         container.pack(fill="both", expand=True, padx=8, pady=(0, 4))
-
-        canvas = tk.Canvas(container, bg=CLR_WHITE, highlightthickness=0)
-        sb = ttk.Scrollbar(container, orient="vertical", command=canvas.yview)
-        canvas.configure(yscrollcommand=sb.set)
-        sb.pack(side="right", fill="y")
-        canvas.pack(side="left", fill="both", expand=True)
-
-        inner = tk.Frame(canvas, bg=CLR_WHITE)
-        win_id = canvas.create_window((0, 0), window=inner, anchor="nw")
-
-        def on_frame_configure(e):
-            canvas.configure(scrollregion=canvas.bbox("all"))
-
-        def on_canvas_configure(e):
-            canvas.itemconfig(win_id, width=e.width)
-
-        inner.bind("<Configure>", on_frame_configure)
-        canvas.bind("<Configure>", on_canvas_configure)
-        canvas.bind_all("<MouseWheel>", lambda e: canvas.yview_scroll(-1 * (e.delta // 120), "units"))
+        canvas, inner = _make_scrollable(container)
 
         # Column headers
         hdr = tk.Frame(inner, bg="#E8E8E8")
@@ -192,11 +213,10 @@ class ReviewWindow(tk.Toplevel):
             def _toggle(i=iss, v=var):
                 i.accepted = v.get()
 
-            chk = tk.Checkbutton(
+            tk.Checkbutton(
                 row_frame, variable=var, command=_toggle,
                 bg=bg, activebackground=bg,
-            )
-            chk.pack(side="left", padx=(8, 0))
+            ).pack(side="left", padx=(8, 0))
 
             for text, w in [
                 (iss.member_name,  22),
@@ -231,25 +251,7 @@ class ReviewWindow(tk.Toplevel):
 
         container = tk.Frame(parent, bg=CLR_WHITE)
         container.pack(fill="both", expand=True, padx=8, pady=4)
-
-        canvas = tk.Canvas(container, bg=CLR_WHITE, highlightthickness=0)
-        sb = ttk.Scrollbar(container, orient="vertical", command=canvas.yview)
-        canvas.configure(yscrollcommand=sb.set)
-        sb.pack(side="right", fill="y")
-        canvas.pack(side="left", fill="both", expand=True)
-
-        inner = tk.Frame(canvas, bg=CLR_WHITE)
-        win_id = canvas.create_window((0, 0), window=inner, anchor="nw")
-
-        def on_frame_configure(e):
-            canvas.configure(scrollregion=canvas.bbox("all"))
-
-        def on_canvas_configure(e):
-            canvas.itemconfig(win_id, width=e.width)
-
-        inner.bind("<Configure>", on_frame_configure)
-        canvas.bind("<Configure>", on_canvas_configure)
-        canvas.bind_all("<MouseWheel>", lambda e: canvas.yview_scroll(-1 * (e.delta // 120), "units"))
+        canvas, inner = _make_scrollable(container)
 
         # Column headers
         hdr = tk.Frame(inner, bg="#E8E8E8")
