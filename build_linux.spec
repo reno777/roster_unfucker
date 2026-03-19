@@ -9,12 +9,15 @@
 
 APP_NAME = "Roster Unfucker 9000"
 
+from PyInstaller.utils.hooks import collect_all
+openpyxl_datas, openpyxl_binaries, openpyxl_hidden = collect_all("openpyxl")
+
 a = Analysis(
     ["main.py"],
     pathex=[],
-    binaries=[],
-    datas=[],
-    hiddenimports=[],
+    binaries=openpyxl_binaries,
+    datas=openpyxl_datas,
+    hiddenimports=openpyxl_hidden,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

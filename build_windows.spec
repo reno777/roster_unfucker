@@ -9,12 +9,17 @@
 
 APP_NAME = "Roster Unfucker 9000"
 
+# collect_all pulls in openpyxl's data files (XML templates, etc.) and any
+# submodules that PyInstaller's static analysis would otherwise miss.
+from PyInstaller.utils.hooks import collect_all
+openpyxl_datas, openpyxl_binaries, openpyxl_hidden = collect_all("openpyxl")
+
 a = Analysis(
     ["main.py"],
     pathex=[],
-    binaries=[],
-    datas=[],
-    hiddenimports=[],
+    binaries=openpyxl_binaries,
+    datas=openpyxl_datas,
+    hiddenimports=openpyxl_hidden,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
