@@ -1,0 +1,25 @@
+# Sample data
+sample_data/
+
+# Claude Code
+.claude/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.pyo
+
+# PyInstaller output
+dist/
+build/
+*.egg-info/
+
+# Editor
+.vscode/
+*.swp
